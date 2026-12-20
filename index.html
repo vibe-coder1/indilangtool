@@ -665,7 +665,7 @@
                 aria-label="Input language">
                 <option value="hi">Hindi</option>
                 <option value="ta">Tamil</option>
-                
+
               </select></div>
             <input type="hidden" id="targetLanguage" value="en">
           </div><span class="badge" id="scriptBadge">Devanagari</span>
@@ -708,7 +708,7 @@
     const backButton = document.createElement('button'); backButton.className = 'mini-btn'; backButton.type = 'button'; backButton.textContent = '← Back to input';
     const resultsControls = document.createElement('div'); resultsControls.className = 'controls'; resultsControls.append(backButton); resultsPage.append(resultsControls, document.querySelector('.footnote'));
     document.querySelector('#submitText').addEventListener('click', () => { if (!source.value.trim()) { source.focus(); return } sessionStorage.setItem('indilangSubmission', JSON.stringify({ text: source.value, language: language.value, targetLanguage: targetLanguage.value })); window.location.href = 'ILR-results.html'; });
-    backButton.addEventListener('click', () => { window.location.href = '/indilangtool.html'; });
+    backButton.addEventListener('click', () => { window.location.href = 'indilangtool.html'; });
     const independent = { 'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo', 'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o' };
     const consonants = { 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ng', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'ny', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h', 'ड़': 'ṛ', 'ढ़': 'ṛh', 'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'फ़': 'f', 'ळ': 'l' };
     const matras = { 'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॅ': 'e', 'ॉ': 'o' };
