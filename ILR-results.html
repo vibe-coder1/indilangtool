@@ -390,11 +390,12 @@
 
     .alignment-cell.romanized {
       font: 600 21px/1.4 Manrope, sans-serif;
-      color: #37564a
+      color: var(--ink)
     }
 
     .alignment-cell.english {
-      font: 21px/1.4 var(--serif)
+      font: 21px/1.4 var(--serif);
+      color: var(--ink)
     }
 
     .alignment-label {
@@ -420,7 +421,7 @@
 
     .result-text.roman {
       font-family: Manrope, sans-serif;
-      color: #37564a
+      color: var(--ink)
     }
 
     .result-text.english {
@@ -436,6 +437,23 @@
     .result-actions {
       display: flex;
       gap: 13px
+    }
+
+    .row-copy {
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 9px;
+      font: 11px 'DM Sans', sans-serif
+    }
+
+    .row-copy:hover { color: var(--green); border-color: #9bb9a7 }
+
+    .alignment-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin: 3px 0 10px
     }
 
     .icon-btn {
@@ -796,9 +814,10 @@
             <div class="alignment-row traditional" id="traditional"></div>
             <div class="alignment-label result-title" id="romanLabel">Romanized Hindi</div>
             <div class="alignment-row romanized empty" id="roman"></div>
-            <div class="alignment-label" id="englishLabel" hidden>English Translation <span class="english-meta"
-                id="englishMeta" hidden>Translate when ready</span></div>
-            <div class="alignment-row english empty" id="english" hidden></div>
+            <div class="alignment-actions"><button class="row-copy" type="button" data-copy-row="roman" aria-label="Copy Romanized text">Copy Romanized</button></div>
+            <div class="alignment-label" id="englishLabel">English Translation</div>
+            <div class="alignment-row english empty" id="english"></div>
+            <div class="alignment-actions"><button class="row-copy" type="button" data-copy-row="english" aria-label="Copy English translation">Copy English</button></div>
           </div>
         </div>
       </div>
@@ -897,7 +916,25 @@
     // Retain current word glosses and translation state between renders.
     let englishWordAlignment = null;
     const wordGlossCache = new Map();
+    const builtInEnglish = {
+      hi: {
+        'नमस्ते आप कैसे हैं': ['Hello,', 'you', 'how', 'are'],
+        'मुझे हिंदी सीखना पसंद है': ['I', 'Hindi', 'to learn', 'like', ''],
+        'आज मौसम बहुत अच्छा है': ['today', 'weather', 'very', 'nice', 'is']
+      },
+      ta: {
+        'வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்': ['Hello,', 'you', 'how', 'are'],
+        'எனக்கு தமிழ் கற்கப் பிடிக்கும்': ['I', 'Tamil', 'to learn', 'like'],
+        'இன்று வானிலை மிகவும் நன்றாக உள்ளது': ['today', 'The weather', 'very', 'nice', 'is']
+      }
+    };
     let convertedText = '';
+    function setLabelText(selector, value) {
+      const label = document.querySelector(selector);
+      const textNode = [...label.childNodes].find(node => node.nodeType === Node.TEXT_NODE);
+      if (textNode) textNode.nodeValue = value;
+      else label.prepend(document.createTextNode(value));
+    }
     // Lay out source, romanized, and translated words in aligned rows.
     function renderAligned(value) {
       const sourceLanguage = language.value, target = targetLanguage.value;
@@ -909,13 +946,20 @@
       if (sourceLanguage === 'en') {
         romanWords = convertedText ? transliterate(convertedText, target).filter(node => node.nodeType === Node.ELEMENT_NODE) : [];
         finalWords = targetWords;
-        document.querySelector('#traditionalLabel').textContent = 'English';
-        document.querySelector('#romanLabel').textContent = target === 'hi' ? 'Romanized Hindi' : 'Romanized Tamil';
-        document.querySelector('#englishLabel').textContent = target === 'hi' ? 'Devanagari' : 'Tamil Script';
+        setLabelText('#traditionalLabel', 'English');
+        setLabelText('#romanLabel', target === 'hi' ? 'Romanized Hindi' : 'Romanized Tamil');
+        setLabelText('#englishLabel', target === 'hi' ? 'Devanagari' : 'Tamil Script');
       } else if (target === 'en') {
         romanWords = value.trim() ? transliterate(value, sourceLanguage).filter(node => node.nodeType === Node.ELEMENT_NODE) : [];
-        finalWords = english.classList.contains('empty') ? [] : (english.textContent.match(/[\p{L}\p{M}\p{N}]+[^\s]*/gu) || []);
         const normalized = sourceWords.map(word => word.replace(/[\p{P}\p{S}]/gu, '')).join(' ');
+        const builtInWords = builtInEnglish[sourceLanguage]?.[normalized];
+        if (builtInWords) {
+          finalWords = builtInWords;
+          english.textContent = builtInWords.filter(Boolean).join(' ');
+          english.classList.remove('empty');
+        } else {
+          finalWords = english.classList.contains('empty') ? [] : (english.textContent.match(/[\p{L}\p{M}\p{N}]+[^\s]*/gu) || []);
+        }
         const maps = {
           hi: {
             'नमस्ते आप कैसे हैं': ['Hello,', 'you', 'how', 'are'],
@@ -930,15 +974,15 @@
         };
         if (maps[sourceLanguage]?.[normalized]) finalWords = maps[sourceLanguage][normalized];
         else if (englishWordAlignment?.phraseKey === normalized) finalWords = englishWordAlignment.words;
-        document.querySelector('#traditionalLabel').textContent = sourceLanguage === 'hi' ? 'Devanagari' : 'Tamil Script';
-        document.querySelector('#romanLabel').textContent = sourceLanguage === 'hi' ? 'Romanized Hindi' : 'Romanized Tamil';
-        document.querySelector('#englishLabel').textContent = 'English Translation';
+        setLabelText('#traditionalLabel', sourceLanguage === 'hi' ? 'Devanagari' : 'Tamil Script');
+        setLabelText('#romanLabel', sourceLanguage === 'hi' ? 'Romanized Hindi' : 'Romanized Tamil');
+        setLabelText('#englishLabel', 'English Translation');
       } else {
         romanWords = convertedText ? transliterate(convertedText, target).filter(node => node.nodeType === Node.ELEMENT_NODE) : [];
         finalWords = targetWords;
-        document.querySelector('#traditionalLabel').textContent = sourceLanguage === 'hi' ? 'Devanagari' : 'Tamil Script';
-        document.querySelector('#romanLabel').textContent = target === 'hi' ? 'Romanized Hindi' : 'Romanized Tamil';
-        document.querySelector('#englishLabel').textContent = target === 'hi' ? 'Devanagari' : 'Tamil Script';
+        setLabelText('#traditionalLabel', sourceLanguage === 'hi' ? 'Devanagari' : 'Tamil Script');
+        setLabelText('#romanLabel', target === 'hi' ? 'Romanized Hindi' : 'Romanized Tamil');
+        setLabelText('#englishLabel', target === 'hi' ? 'Devanagari' : 'Tamil Script');
       }
       const columns = Math.max(firstWords.length, romanWords.length, finalWords.length, 1);
       const canvas = document.createElement('canvas'), context = canvas.getContext('2d');
@@ -1004,7 +1048,19 @@
         || language.value === 'ta' && ['வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்', 'எனக்கு தமிழ் கற்கப் பிடிக்கும்', 'இன்று வானிலை மிகவும் நன்றாக உள்ளது'].includes(phraseKey);
       if (knownAlignment) {
         if (request !== translationRequest) return;
-        english.textContent = fallbackEnglishText;
+        const knownTranslations = {
+          hi: {
+            'नमस्ते आप कैसे हैं': ['Hello,', 'you', 'how', 'are'],
+            'मुझे हिंदी सीखना पसंद है': ['I', 'Hindi', 'to learn', 'like', ''],
+            'आज मौसम बहुत अच्छा है': ['today', 'weather', 'very', 'nice', 'is']
+          },
+          ta: {
+            'வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்': ['Hello,', 'you', 'how', 'are'],
+            'எனக்கு தமிழ் கற்கப் பிடிக்கும்': ['I', 'Tamil', 'to learn', 'like'],
+            'இன்று வானிலை மிகவும் நன்றாக உள்ளது': ['today', 'The weather', 'very', 'nice', 'is']
+          }
+        };
+        english.textContent = (knownTranslations[language.value]?.[phraseKey] || []).filter(Boolean).join(' ');
         english.classList.remove('empty');
         meta.textContent = 'English translation';
         renderAligned(source.value);
@@ -1034,7 +1090,7 @@
       renderAligned(source.value);
     }
     // Clear stale translations and invalidate any older pending request.
-    function scheduleTranslation() { clearTimeout(translationTimer); translationRequest++; english.textContent = ''; english.classList.add('empty'); meta.textContent = ''; renderAligned(source.value); }
+    function scheduleTranslation() { clearTimeout(translationTimer); const request = ++translationRequest; english.textContent = ''; english.classList.add('empty'); meta.textContent = ''; renderAligned(source.value); if (language.value !== 'en' && source.value.trim()) translationTimer = setTimeout(() => alignEnglishWords(source.value, request, ''), 150); }
     // Refresh character count, empty states, and word alignment after input changes.
     function update() { const value = source.value; count.textContent = `${value.length.toLocaleString()} / 1,500`; roman.classList.toggle('empty', !value); renderAligned(value); scheduleTranslation() }
     const tamilExamples = ['வணக்கம், நீங்கள் எப்படி இருக்கிறீர்கள்?', 'எனக்கு தமிழ் கற்கப் பிடிக்கும்.', 'இன்று வானிலை மிகவும் நன்றாக உள்ளது.'];
@@ -1055,11 +1111,21 @@
     source.addEventListener('input', update);
     document.querySelector('#clear').addEventListener('click', () => { source.value = ''; source.focus(); update(); });
     document.querySelectorAll('.chip').forEach(button => button.addEventListener('click', () => { source.value = button.dataset.example; update(); source.focus() }));
-    let toastTimer; document.querySelectorAll('.copy').forEach(button => button.addEventListener('click', async () => { const value = document.querySelector(`#${button.dataset.target}`).textContent; if (!value || document.querySelector(`#${button.dataset.target}`).classList.contains('empty')) return; try { await navigator.clipboard.writeText(value); const toast = document.querySelector('#toast'); toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 1400) } catch { } }));
+    let toastTimer;
+    async function copyResult(text) { if (!text.trim()) return; try { await navigator.clipboard.writeText(text); const toast = document.querySelector('#toast'); toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 1400) } catch { } }
+    document.querySelectorAll('[data-copy-row]').forEach(button => button.addEventListener('click', () => {
+      const host = document.querySelector(`#${button.dataset.copyRow}`);
+      if (host.classList.contains('empty')) return;
+      const text = [...host.querySelectorAll('.alignment-cell')].map(cell => button.dataset.copyRow === 'roman' ? cell.querySelector('.roman-word')?.firstChild?.textContent || '' : cell.textContent).filter(Boolean).join(' ');
+      copyResult(text);
+    }));
     // Restore the submitted phrase or return to the input page when none is available.
-    const savedSubmission = sessionStorage.getItem('indilangSubmission');
-    if (!savedSubmission) { window.location.replace('index.html'); }
-    else { try { const saved = JSON.parse(savedSubmission); source.value = saved.text || ''; language.value = ['hi', 'ta', 'en'].includes(saved.language) ? saved.language : 'hi'; targetLanguage.value = ['hi', 'ta', 'en'].includes(saved.targetLanguage) ? saved.targetLanguage : 'en'; syncLanguageSettings(); targetLanguage.value = 'en'; inputPage.hidden = true; resultsPage.hidden = false; update(); } catch { sessionStorage.removeItem('indilangSubmission'); window.location.replace('index.html'); } }
+    const query = new URLSearchParams(window.location.search);
+    let saved = null;
+    if (query.has('text')) saved = { text: query.get('text'), language: query.get('language'), targetLanguage: query.get('targetLanguage') };
+    if (!saved) { try { saved = JSON.parse(sessionStorage.getItem('indilangSubmission') || 'null'); } catch { } }
+    if (!saved) { window.location.replace('index.html'); }
+    else { source.value = saved.text || ''; language.value = ['hi', 'ta', 'en'].includes(saved.language) ? saved.language : 'hi'; targetLanguage.value = ['hi', 'ta', 'en'].includes(saved.targetLanguage) ? saved.targetLanguage : 'en'; syncLanguageSettings(); targetLanguage.value = 'en'; inputPage.hidden = true; resultsPage.hidden = false; update(); }
   </script>
 </body>
 

@@ -727,7 +727,7 @@
     const backButton = document.createElement('button'); backButton.className = 'mini-btn'; backButton.type = 'button'; backButton.textContent = '← Back to input';
     const resultsControls = document.createElement('div'); resultsControls.className = 'controls'; resultsControls.append(backButton); resultsPage.append(resultsControls, document.querySelector('.footnote'));
     // Save the submitted text for the results page and open it.
-    document.querySelector('#submitText').addEventListener('click', () => { if (!source.value.trim()) { source.focus(); return } sessionStorage.setItem('indilangSubmission', JSON.stringify({ text: source.value, language: language.value, targetLanguage: targetLanguage.value })); window.location.href = 'ILR-results.html'; });
+    document.querySelector('#submitText').addEventListener('click', () => { if (!source.value.trim()) { source.focus(); return } const submission = { text: source.value, language: language.value, targetLanguage: targetLanguage.value }; try { sessionStorage.setItem('indilangSubmission', JSON.stringify(submission)); } catch { } const params = new URLSearchParams({ text: submission.text, language: submission.language, targetLanguage: submission.targetLanguage }); window.location.href = `ILR-results.html?${params.toString()}`; });
     backButton.addEventListener('click', () => { window.location.href = 'indilangtool.html'; });
     // Character maps used by the Hindi and Tamil romanization routines.
     const independent = { 'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo', 'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o' };
