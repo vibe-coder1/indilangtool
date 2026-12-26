@@ -452,7 +452,7 @@
 
     .alignment-actions {
       display: flex;
-      justify-content: flex-end;
+      justify-content: flex-start;
       margin: 3px 0 10px
     }
 
@@ -1027,7 +1027,13 @@
       fillRow(roman, romanWords, 'romanized');
       fillRow(english, finalWords, finalKind);
     }
-    window.addEventListener('resize', () => renderAligned(source.value));
+    let alignedRenderFrame = 0;
+    function queueAlignedRender() {
+      cancelAnimationFrame(alignedRenderFrame);
+      alignedRenderFrame = requestAnimationFrame(() => renderAligned(source.value));
+    }
+    window.addEventListener('resize', queueAlignedRender);
+    if (document.fonts?.ready) document.fonts.ready.then(queueAlignedRender);
     let translationTimer, translationRequest = 0;
     // Fetch or reuse per-word English glosses, then refresh the aligned output.
     async function alignEnglishWords(text, request, fallbackEnglishText) {
@@ -1125,7 +1131,7 @@
     if (query.has('text')) saved = { text: query.get('text'), language: query.get('language'), targetLanguage: query.get('targetLanguage') };
     if (!saved) { try { saved = JSON.parse(sessionStorage.getItem('indilangSubmission') || 'null'); } catch { } }
     if (!saved) { window.location.replace('index.html'); }
-    else { source.value = saved.text || ''; language.value = ['hi', 'ta', 'en'].includes(saved.language) ? saved.language : 'hi'; targetLanguage.value = ['hi', 'ta', 'en'].includes(saved.targetLanguage) ? saved.targetLanguage : 'en'; syncLanguageSettings(); targetLanguage.value = 'en'; inputPage.hidden = true; resultsPage.hidden = false; update(); }
+    else { source.value = saved.text || ''; language.value = ['hi', 'ta', 'en'].includes(saved.language) ? saved.language : 'hi'; targetLanguage.value = ['hi', 'ta', 'en'].includes(saved.targetLanguage) ? saved.targetLanguage : 'en'; syncLanguageSettings(); targetLanguage.value = 'en'; inputPage.hidden = true; resultsPage.hidden = false; update(); queueAlignedRender(); }
   </script>
 </body>
 
