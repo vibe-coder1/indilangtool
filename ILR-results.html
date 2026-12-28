@@ -453,7 +453,7 @@
     .alignment-actions {
       display: flex;
       justify-content: flex-start;
-      margin: 3px 0 10px
+      margin: 10px 0 18px
     }
 
     .icon-btn {
@@ -916,6 +916,7 @@
     // Retain current word glosses and translation state between renders.
     let englishWordAlignment = null;
     const wordGlossCache = new Map();
+    const sentenceTranslationCache = new Map();
     const builtInEnglish = {
       hi: {
         'नमस्ते आप कैसे हैं': ['Hello,', 'you', 'how', 'are'],
@@ -925,7 +926,8 @@
       ta: {
         'வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்': ['Hello,', 'you', 'how', 'are'],
         'எனக்கு தமிழ் கற்கப் பிடிக்கும்': ['I', 'Tamil', 'to learn', 'like'],
-        'இன்று வானிலை மிகவும் நன்றாக உள்ளது': ['today', 'The weather', 'very', 'nice', 'is']
+        'இன்று வானிலை மிகவும் நன்றாக உள்ளது': ['today', 'The weather', 'very', 'nice', 'is'],
+        'ஏன் காலில் என்ன': ['Why?', 'What is', 'in the leg?']
       }
     };
     let convertedText = '';
@@ -1049,9 +1051,27 @@
         const tokenWord = token.replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, '');
         return !tokenWord || normalizeWord(tokenWord) !== normalizeWord(romanizedWords[index] || '');
       }).join('').trim();
+      const fetchTranslation = async url => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try { return await fetch(url, { signal: controller.signal }); }
+        finally { clearTimeout(timeout); }
+      };
       const phraseKey = sourceWords.map(word => word.replace(/[\p{P}\p{S}]/gu, '')).join(' ');
+      const sentenceCacheKey = `${language.value}:${text.trim()}`;
+      const sentenceTranslationPromise = sentenceTranslationCache.has(sentenceCacheKey)
+        ? Promise.resolve(sentenceTranslationCache.get(sentenceCacheKey))
+        : fetchTranslation(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.trim())}&langpair=${language.value}|en`)
+          .then(async response => {
+            if (!response.ok) throw Error('Sentence translation request failed');
+            const data = await response.json();
+            const translated = data?.responseData?.translatedText?.trim();
+            if (!translated || data.responseStatus !== 200) throw Error('Sentence translation unavailable');
+            sentenceTranslationCache.set(sentenceCacheKey, translated);
+            return translated;
+          }).catch(() => '');
       const knownAlignment = language.value === 'hi' && ['नमस्ते आप कैसे हैं', 'मुझे हिंदी सीखना पसंद है', 'आज मौसम बहुत अच्छा है'].includes(phraseKey)
-        || language.value === 'ta' && ['வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்', 'எனக்கு தமிழ் கற்கப் பிடிக்கும்', 'இன்று வானிலை மிகவும் நன்றாக உள்ளது'].includes(phraseKey);
+        || language.value === 'ta' && ['வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்', 'எனக்கு தமிழ் கற்கப் பிடிக்கும்', 'இன்று வானிலை மிகவும் நன்றாக உள்ளது', 'ஏன் காலில் என்ன'].includes(phraseKey);
       if (knownAlignment) {
         if (request !== translationRequest) return;
         const knownTranslations = {
@@ -1063,7 +1083,8 @@
           ta: {
             'வணக்கம் நீங்கள் எப்படி இருக்கிறீர்கள்': ['Hello,', 'you', 'how', 'are'],
             'எனக்கு தமிழ் கற்கப் பிடிக்கும்': ['I', 'Tamil', 'to learn', 'like'],
-            'இன்று வானிலை மிகவும் நன்றாக உள்ளது': ['today', 'The weather', 'very', 'nice', 'is']
+            'இன்று வானிலை மிகவும் நன்றாக உள்ளது': ['today', 'The weather', 'very', 'nice', 'is'],
+            'ஏன் காலில் என்ன': ['Why?', 'What is', 'in the leg?']
           }
         };
         english.textContent = (knownTranslations[language.value]?.[phraseKey] || []).filter(Boolean).join(' ');
@@ -1079,7 +1100,7 @@
         if (wordGlossCache.has(cacheKey)) return englishOnly(wordGlossCache.get(cacheKey), index);
         try {
           const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=${language.value}|en`;
-          const response = await fetch(url);
+          const response = await fetchTranslation(url);
           if (!response.ok) throw Error();
           const data = await response.json();
           const gloss = englishOnly(data?.responseData?.translatedText, index);
@@ -1089,8 +1110,16 @@
         } catch { return englishOnly(fallbackWords[index], index) }
       }));
       if (request !== translationRequest) return;
-      englishWordAlignment = { phraseKey, words };
-      english.textContent = words.filter(Boolean).join(' ');
+      const hasCompleteWordGlosses = words.length > 0 && words.every(word => word.trim());
+      const sentenceTranslation = hasCompleteWordGlosses ? '' : await sentenceTranslationPromise;
+      if (request !== translationRequest) return;
+      const displayedWords = hasCompleteWordGlosses
+        ? words
+        : sentenceTranslation
+          ? sentenceTranslation.match(/[\p{L}\p{M}\p{N}]+[^\s]*/gu) || [sentenceTranslation]
+          : words.filter(Boolean);
+      englishWordAlignment = { phraseKey, words: displayedWords };
+      english.textContent = displayedWords.join(' ');
       english.classList.remove('empty');
       meta.textContent = 'English translation';
       renderAligned(source.value);
